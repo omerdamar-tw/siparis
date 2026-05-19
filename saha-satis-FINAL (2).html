@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saha Satış</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { 
+  background: #0a0a0a; 
+  color: #f5f5f0; 
+  font-family: Arial, sans-serif; 
+  padding: 20px;
+  max-width: 500px;
+  margin: 0 auto;
+}
+h1 { margin-bottom: 30px; color: #ff6b00; }
+.section { margin-bottom: 30px; }
+.section h2 { font-size: 18px; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+input, select { 
+  width: 100%; 
+  padding: 12px; 
+  margin-bottom: 10px; 
+  background: #141414; 
+  border: 1px solid #2a2a2a; 
+  color: #f5f5f0; 
+  font-size: 15px;
+}
+input:focus { outline: none; border-color: #ff6b00; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+button { 
+  width: 100%; 
+  padding: 15px; 
+  background: #ff6b00; 
+  color: #000; 
+  border: none; 
+  font-size: 16px; 
+  font-weight: bold; 
+  cursor: pointer;
+  margin-top: 10px;
+}
+button:active { opacity: 0.8; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-secondary { background: #141414; color: #f5f5f0; border: 1px solid #2a2a2a; }
+.cart-item { 
+  background: #141414; 
+  padding: 12px; 
+  margin-bottom: 8px; 
+  display: flex; 
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #2a2a2a;
+}
+.cart-item .name { font-weight: bold; }
+.cart-item .price { color: #ff6b00; font-weight: bold; }
+.remove { 
+  background: none; 
+  border: none; 
+  color: #888; 
+  font-size: 20px; 
+  cursor: pointer; 
+  padding: 0 8px;
+  width: auto;
+}
+.empty { text-align: center; padding: 40px; color: #555; font-size: 14px; }
+.total { 
+  background: #141414; 
+  padding: 15px; 
+  margin-top: 15px; 
+  text-align: right;
+  border: 1px solid #2a2a2a;
+}
+.total-amount { font-size: 28px; color: #ff6b00; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>SAHA SATIŞ</h1>
+
+<div class="section">
+  <h2>MÜŞTERİ</h2>
+  <input type="text" id="custName" placeholder="Ad Soyad / Firma">
+  <div class="row">
+    <input type="text" id="custCity" placeholder="Şehir">
+    <input type="text" id="custDistrict" placeholder="İlçe">
+  </div>
+  <input type="tel" id="custPhone" placeholder="Telefon (opsiyonel)">
+</div>
+
+<div class="section">
+  <h2>ÜRÜNLER (KDV HARİÇ)</h2>
+  <div class="row3">
+    <input type="text" id="pName" placeholder="Ürün adı">
+    <input type="number" id="pQty" placeholder="Adet" min="1">
+    <input type="number" id="pPrice" placeholder="Fiyat" min="0" step="0.01">
+  </div>
+  <button class="btn-secondary" onclick="addProduct()">+ EKLE</button>
+  
+  <div id="cart" style="margin-top:20px;">
+    <div class="empty">Sepet boş</div>
+  </div>
+  
+  <div id="total" style="display:none;" class="total">
+    <div style="font-size:14px; margin-bottom:5px;">TOPLAM</div>
+    <div class="total-amount" id="totalAmount">₺0,00</div>
+  </div>
+</div>
+
+<button id="sendBtn" onclick="send()" disabled>PDF OLUŞTUR & WHATSAPP'A GÖNDER</button>
+
+<script>
+let cart = [];
+
+function addProduct() {
+  const name = document.getElementById('pName').value.trim();
+  const qty = parseFloat(document.getElementById('pQty').value);
+  const price = parseFloat(document.getElementById('pPrice').value);
+  
+  if (!name || !qty || !price) {
+    alert('Lütfen tüm ürün bilgilerini girin!');
+    return;
+  }
+  
+  cart.push({name, qty, price});
+  
+  document.getElementById('pName').value = '';
+  document.getElementById('pQty').value = '';
+  document.getElementById('pPrice').value = '';
+  document.getElementById('pName').focus();
+  
+  renderCart();
+}
+
+function removeProduct(index) {
+  cart.splice(index, 1);
+  renderCart();
+}
+
+function renderCart() {
+  const cartEl = document.getElementById('cart');
+  const totalEl = document.getElementById('total');
+  const btn = document.getElementById('sendBtn');
+  
+  if (cart.length === 0) {
+    cartEl.innerHTML = '<div class="empty">Sepet boş</div>';
+    totalEl.style.display = 'none';
+  } else {
+    cartEl.innerHTML = cart.map((item, i) => `
+      <div class="cart-item">
+        <div>
+          <div class="name">${item.name}</div>
+          <div style="font-size:12px; color:#888;">${item.qty} × ₺${item.price.toFixed(2)}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="price">₺${(item.qty * item.price).toFixed(2)}</div>
+          <button class="remove" onclick="removeProduct(${i})">×</button>
+        </div>
+      </div>
+    `).join('');
+    
+    const total = cart.reduce((sum, item) => sum + (item.qty * item.price), 0);
+    document.getElementById('totalAmount').textContent = '₺' + total.toFixed(2);
+    totalEl.style.display = 'block';
+  }
+  
+  const name = document.getElementById('custName').value.trim();
+  const city = document.getElementById('custCity').value.trim();
+  const district = document.getElementById('custDistrict').value.trim();
+  
+  btn.disabled = !(name && city && district && cart.length > 0);
+}
+
+function send() {
+  const name = document.getElementById('custName').value.trim();
+  const city = document.getElementById('custCity').value.trim();
+  const district = document.getElementById('custDistrict').value.trim();
+  const phone = document.getElementById('custPhone').value.trim();
+  
+  // Turkce karakter cevirisi
+  const tr = (text) => text
+    .replace(/ç/g, 'c').replace(/Ç/g, 'C')
+    .replace(/ğ/g, 'g').replace(/Ğ/g, 'G')
+    .replace(/ı/g, 'i').replace(/İ/g, 'I')
+    .replace(/ö/g, 'o').replace(/Ö/g, 'O')
+    .replace(/ş/g, 's').replace(/Ş/g, 'S')
+    .replace(/ü/g, 'u').replace(/Ü/g, 'U');
+  
+  // PDF olustur
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  
+  const invoiceNo = 'FIS-' + Date.now().toString(36).toUpperCase();
+  const date = new Date().toLocaleString('tr-TR');
+  const total = cart.reduce((sum, item) => sum + (item.qty * item.price), 0);
+  
+  // Header - sade
+  doc.setDrawColor(0);
+  doc.setLineWidth(0.5);
+  doc.line(15, 20, 195, 20);
+  
+  doc.setFontSize(18);
+  doc.setFont('helvetica', 'bold');
+  doc.text('SAHA SATIS', 15, 17);
+  
+  doc.setFontSize(14);
+  doc.text('SATIS FISI', 15, 35);
+  
+  doc.line(15, 38, 195, 38);
+  
+  // Meta
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Fis No: ' + invoiceNo, 15, 48);
+  doc.text('Tarih: ' + date, 15, 54);
+  
+  // Customer
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.text('MUSTERI', 15, 68);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text(tr(name), 15, 75);
+  doc.text(tr(city) + ', ' + tr(district), 15, 81);
+  if (phone) doc.text('Tel: ' + phone, 15, 87);
+  
+  // Items table - sade
+  const rows = cart.map((item, i) => [
+    (i + 1).toString(),
+    tr(item.name),
+    item.qty.toString() + ' ad',
+    'TL ' + item.price.toFixed(2),
+    'TL ' + (item.qty * item.price).toFixed(2)
+  ]);
+  
+  doc.autoTable({
+    startY: 100,
+    head: [['#', 'URUN', 'ADET', 'BIRIM', 'TUTAR']],
+    body: rows,
+    headStyles: { 
+      fillColor: [240, 240, 240],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold',
+      lineWidth: 0.1,
+      lineColor: [0, 0, 0]
+    },
+    bodyStyles: {
+      lineWidth: 0.1,
+      lineColor: [200, 200, 200]
+    },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      2: { halign: 'right' },
+      3: { halign: 'right' },
+      4: { halign: 'right', fontStyle: 'bold' }
+    },
+    theme: 'grid'
+  });
+  
+  const finalY = doc.lastAutoTable.finalY + 15;
+  
+  // Total - sade
+  doc.setDrawColor(0);
+  doc.setLineWidth(0.3);
+  doc.line(120, finalY, 195, finalY);
+  
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.text('TOPLAM (KDV HARIC):', 120, finalY + 7);
+  doc.setFontSize(14);
+  doc.text('TL ' + total.toFixed(2), 195, finalY + 7, { align: 'right' });
+  
+  doc.setLineWidth(0.3);
+  doc.line(120, finalY + 10, 195, finalY + 10);
+  
+  // Footer
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100);
+  doc.text('Bu belge resmi fatura degildir.', 15, 280);
+  
+  // PDF'i indir
+  doc.save('Fis_' + name.replace(/\s/g, '_') + '.pdf');
+  
+  // WhatsApp'a gönder
+  const phoneClean = phone.replace(/\D/g, '');
+  const msg = encodeURIComponent(
+    `Merhaba ${name},\n\nFiş No: ${invoiceNo}\nToplam: ₺${total.toFixed(2)} (KDV Hariç)\n\nPDF'i ekte gönderiyorum.`
+  );
+  
+  const url = phoneClean 
+    ? `https://wa.me/${phoneClean.startsWith('90') ? phoneClean : '90' + phoneClean}?text=${msg}`
+    : `https://wa.me/?text=${msg}`;
+  
+  window.open(url, '_blank');
+  
+  // Formu temizle
+  cart = [];
+  document.getElementById('custName').value = '';
+  document.getElementById('custCity').value = '';
+  document.getElementById('custDistrict').value = '';
+  document.getElementById('custPhone').value = '';
+  renderCart();
+  
+  alert('PDF oluşturuldu ve WhatsApp açıldı!');
+}
+
+// Input değişikliklerinde butonu kontrol et
+['custName', 'custCity', 'custDistrict'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderCart);
+});
+
+// Enter tuşu ile ürün ekle
+document.getElementById('pPrice').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') addProduct();
+});
+
+renderCart();
+</script>
+
+</body>
+</html>
